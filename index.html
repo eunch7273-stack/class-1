@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수업 소통 플랫폼</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1d2433;--sub:#667085;--line:#e4e7ee;--brand:#3b5bdb;--brand2:#edf1ff;--ok:#2f9e44;--warn:#e8890c;--bad:#e03131;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 90px}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:0}
+input,select,textarea,button{font:inherit}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:110px;resize:vertical}
+input[type=number]{width:90px}
+button{border:0;border-radius:10px;padding:9px 14px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600}
+button.ghost{background:var(--brand2);color:var(--brand)}
+button.gray{background:#eef0f4;color:var(--ink)}
+button.danger{background:#fff0f0;color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{background:#fff;color:var(--ink);border:1px solid var(--line);white-space:nowrap}
+.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.stat .n{font-size:24px;font-weight:800}.stat .l{font-size:12px;color:var(--sub)}
+.big{font-size:44px;font-weight:800;color:var(--brand)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-width:38px;text-align:center;padding:5px 8px;border-radius:8px;background:#eef0f4;font-size:13px;font-weight:600;color:var(--sub)}
+.chip.p{background:#e6f6ea;color:var(--ok)}.chip.l{background:#fff3e0;color:var(--warn)}.chip.a{background:#ffe9e9;color:var(--bad)}
+.chip.btn{cursor:pointer;user-select:none}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#eef0f4;color:var(--sub);font-weight:700}
+.tag.ok{background:#e6f6ea;color:var(--ok)}.tag.warn{background:#fff3e0;color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--sub);position:sticky;top:0;background:#fff}
+.scroll{overflow:auto;max-height:70vh}
+.gcard{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.gcard.best{border-color:#f0b429;background:#fffbea}
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.mem{display:inline-block;margin:3px 4px 0 0;padding:4px 9px;border-radius:99px;background:#eef0f4;cursor:pointer;font-size:14px}
+.mem.pres{background:var(--brand);color:#fff}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;max-width:90vw}
+.toast.err{background:var(--bad)}
+.savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:flex;justify-content:center;gap:10px;z-index:6}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal .box{background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:640px;max-height:92vh;overflow:auto}
+@media(min-width:700px){.modal{align-items:center}.modal .box{border-radius:18px}}
+.fb{background:#f6f8ff;border-left:3px solid var(--brand);padding:8px 10px;border-radius:6px;margin-top:6px;font-size:14px}
+.pre{white-space:pre-wrap;word-break:break-word}
+hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ★ Apps Script 웹 앱 URL을 여기에 붙여넣으세요 (README 참고) */
+const API_URL = "여기에_웹앱_URL_붙여넣기";
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app = $('#app');
+let busy = false;
+
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4500 : 2200);
+}
+async function api(action, data = {}) {
+  if (!API_URL.startsWith('http')) throw new Error('index.html 맨 위의 API_URL을 설정해 주세요.');
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...data }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || '오류가 발생했습니다.');
+  return j;
+}
+async function run(fn, okMsg) {
+  if (busy) return; busy = true;
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+  catch (e) { toast(e.message || String(e), true); }
+  finally { busy = false; }
+}
+const sNum = s => Number(s);
+
+/* ════════════════ 학생 화면 ════════════════ */
+let me = null; // 학생 데이터
+
+function renderLogin(msg) {
+  const saved = JSON.parse(localStorage.getItem('cp_student') || 'null') || {};
+  app.innerHTML = `
+    <h1>📚 수업 소통 플랫폼</h1>
+    <div class="sub">내 출석 · 아이템 · 성찰일지 점수를 확인하고 일지를 제출하세요.</div>
+    <div class="card" style="max-width:420px;margin-top:20px">
+      <h2>로그인</h2>
+      <div style="display:grid;gap:8px">
+        <input id="lid" placeholder="학번" inputmode="numeric" value="${esc(saved.id || '')}">
+        <input id="lname" placeholder="이름" value="${esc(saved.name || '')}">
+        <button id="lgo">확인하기</button>
+        ${msg ? `<div class="sub" style="color:var(--bad)">${esc(msg)}</div>` : ''}
+      </div>
+    </div>`;
+  const go = () => run(async () => {
+    const id = $('#lid').value.trim(), name = $('#lname').value.trim();
+    if (!id || !name) throw new Error('학번과 이름을 입력하세요.');
+    me = await api('login', { id, name });
+    localStorage.setItem('cp_student', JSON.stringify({ id, name }));
+    renderStudent();
+  });
+  $('#lgo').onclick = go;
+  $('#lname').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+function renderStudent() {
+  const S = me.settings, sc = me.scores, N = S.sessions;
+  const sessMap = {}; me.sessions.forEach(s => sessMap[sNum(s.session)] = s);
+  const jMap = {}; me.journals.forEach(j => jMap[sNum(j.session)] = j);
+  const chips = Array.from({ length: N }, (_, i) => {
+    const n = i + 1, st = me.attendance[n];
+    const cls = st === '출' ? 'p' : st === '지' ? 'l' : st === '결' ? 'a' : '';
+    return `<div class="chip ${cls}" title="${n}회차">${n}<br>${st ? esc(st) : '·'}</div>`;
+  }).join('');
+  const itemRows = me.activities.slice().sort((a, b) => sNum(a.session) - sNum(b.session))
+    .map(a => `<tr><td>${a.session ? a.session + '회차' : '-'}</td><td>${esc(a.type)}</td><td>${esc(S.itemName)} × ${esc(a.items)}</td><td>${esc(a.memo)}</td></tr>`).join('');
+  const jRows = me.sessions.map(s => {
+    const j = jMap[sNum(s.session)];
+    const status = !j || !j.text ? '<span class="tag warn">미제출</span>'
+      : j.score !== '' ? `<span class="tag ok">${esc(j.score)} / ${S.journalMax}</span>` : '<span class="tag">제출됨 · 채점 대기</span>';
+    const locked = j && j.score !== '';
+    const a = me.attendance[sNum(s.session)], canWrite = a === '출' || a === '지';
+    const hasText = j && j.text;
+    const noWrite = !canWrite && !hasText;
+    return `<div class="card" style="margin:8px 0">
+      <div class="row"><b class="grow">${s.session}회차 ${esc(s.date)} ${esc(s.topic)}</b>${noWrite ? '<span class="tag">결석 · 작성 불가</span>' : status}</div>
+      ${j && j.feedback ? `<div class="fb">💬 ${esc(j.feedback)}</div>` : ''}
+      <div style="margin-top:8px">${noWrite ? '<span class="sub">출석한 수업만 일지를 쓸 수 있습니다.</span>' : `<button class="${locked || !canWrite ? 'gray' : 'ghost'}" data-j="${s.session}">${locked || !canWrite ? '내용 보기' : (hasText ? '수정하기' : '일지 쓰기')}</button>`}</div>
+    </div>`;
+  }).join('') || '<div class="sub">아직 열린 회차가 없습니다.</div>';
+
+  app.innerHTML = `
+    <div class="row"><div class="grow"><h1>${esc(me.profile.name)} <span class="sub">${esc(me.profile.id)}</span></h1>
+      <div class="sub">${esc(S.courseName)} · 현재까지 점수 (학기 말 최종 집계)</div></div>
+      <button class="gray" id="refresh">새로고침</button><button class="gray" id="logout">로그아웃</button></div>
+    <div class="card"><div class="sub">현재 환산 총점</div><div class="big">${sc.total}<span class="sub"> / ${S.wAtt + S.wMid + S.wFin + S.wGroup}</span></div></div>
+    <div class="grid4">
+      <div class="stat"><div class="l">출석 (${S.wAtt})</div><div class="n">${sc.attScore}</div><div class="sub">출 ${sc.present} · 지 ${sc.late} · 결 ${sc.absent}</div></div>
+      <div class="stat"><div class="l">성찰일지 중간 (${S.wMid})</div><div class="n">${sc.midScore}</div></div>
+      <div class="stat"><div class="l">성찰일지 기말 (${S.wFin})</div><div class="n">${sc.finScore}</div></div>
+      <div class="stat"><div class="l">조별활동 (${S.wGroup})</div><div class="n">${sc.groupScore}</div><div class="sub">${esc(S.itemName)} ${sc.items}개 × ${S.itemPoints}점</div></div>
+    </div>
+    <div class="card"><h2>내 아이템 ${esc(S.itemName)} ${sc.items}개</h2>
+      ${itemRows ? `<div class="scroll"><table><tr><th>회차</th><th>획득</th><th>개수</th><th>메모</th></tr>${itemRows}</table></div>` : '<div class="sub">아직 획득한 아이템이 없습니다. 발표자 · 우수조가 되면 아이템을 받아요!</div>'}</div>
+    <div class="card"><h2>출석 현황</h2><div class="chips">${chips}</div>
+      <div class="sub" style="margin-top:8px">출 = 출석(시작 후 ${S.lateAfter}분 이내), 지 = 지각(${S.lateAfter}분~${S.absentAfter}분, 출석 ${S.lateWeight}회 인정), 결 = 결석(${S.absentAfter}분 이후)</div></div>
+    <div class="card"><h2>학습성찰일지</h2>${jRows}</div>`;
+  $('#logout').onclick = () => { localStorage.removeItem('cp_student'); me = null; renderLogin(); };
+  $('#refresh').onclick = () => run(async () => { me = await api('login', JSON.parse(localStorage.getItem('cp_student'))); renderStudent(); }, '새로고침 완료');
+  app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => openJournal(sNum(b.dataset.j)));
+}
+
+function openJournal(n) {
+  const S = me.settings, s = me.sessions.find(x => sNum(x.session) === n);
+  const j = me.journals.find(x => sNum(x.session) === n) || { text: '', score: '' };
+  const a = me.attendance[n];
+  const locked = j.score !== '' || !(a === '출' || a === '지');
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="box"><h2>${n}회차 학습성찰일지</h2><div class="sub">${esc(s ? s.date + ' ' + s.topic : '')}</div>
+    <textarea id="jt" style="min-height:220px;margin-top:10px" ${locked ? 'readonly' : ''} placeholder="오늘 수업에서 배운 점, 느낀 점, 질문을 적어 보세요.">${esc(j.text)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="gray" id="jx">닫기</button>${locked ? '<span class="sub">수정할 수 없는 일지입니다.</span>' : '<button id="js">제출</button>'}</div></div>`;
+  document.body.appendChild(m);
+  $('#jx', m).onclick = () => m.remove();
+  const sb = $('#js', m);
+  if (sb) sb.onclick = () => run(async () => {
+    me = await api('submitJournal', { ...JSON.parse(localStorage.getItem('cp_student')), session: n, text: $('#jt', m).value });
+    m.remove(); renderStudent();
+  }, '제출되었습니다');
+}
+
+/* ════════════════ 교수 화면 ════════════════ */
+let adm = null, adminKey = '', tab = 'live';
+let cur = null; // 수업 진행 중인 회차 상태
+
+function renderAdminLogin(msg) {
+  app.innerHTML = `<h1>🔐 교수 관리</h1>
+    <div class="card" style="max-width:420px"><div style="display:grid;gap:8px">
+      <input id="ak" type="password" placeholder="관리자 키">
+      <button id="ago">들어가기</button>${msg ? `<div class="sub" style="color:var(--bad)">${esc(msg)}</div>` : ''}</div></div>
+    <a class="sub" href="#" onclick="location.hash='';location.reload();return false">← 학생 화면</a>`;
+  const go = () => run(async () => {
+    adminKey = $('#ak').value;
+    adm = await api('adminLoad', { key: adminKey });
+    sessionStorage.setItem('cp_key', adminKey);
+    initCur(); renderAdmin();
+  });
+  $('#ago').onclick = go; $('#ak').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+const adminApi = (action, data) => api(action, { key: adminKey, ...data });
+
+function nextSessionNo() {
+  const done = adm.sessions.map(s => sNum(s.session));
+  for (let i = 1; i <= adm.settings.sessions; i++) if (!done.includes(i)) return i;
+  return adm.settings.sessions;
+}
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+function initCur(n) {
+  n = n || nextSessionNo();
+  const sess = adm.sessions.find(s => sNum(s.session) === n);
+  const att = {}, groupOf = {}, presenter = {}, best = new Set();
+  adm.attendance.filter(a => sNum(a.session) === n).forEach(a => att[a.id] = a.status);
+  adm.groups.filter(g => sNum(g.session) === n).forEach(g => groupOf[g.id] = g.group);
+  adm.activities.filter(a => sNum(a.session) === n).forEach(a => {
+    if (a.type === '발표자') presenter[groupOf[a.id]] = a.id;
+    if (a.type === '우수조') best.add(groupOf[a.id]);
+  });
+  cur = { n, date: sess ? sess.date : today(), topic: sess ? sess.topic : '', att, groupOf, presenter, best, k: cur ? cur.k : 6, avoid: true, dirty: false };
+}
+
+function renderAdmin() {
+  const tabs = [['live', '🎓 수업 진행'], ['journal', '📝 일지 채점'], ['items', '⭐ 아이템'], ['final', '📊 최종점수'], ['students', '👥 명단'], ['settings', '⚙️ 설정']];
+  app.innerHTML = `<div class="row"><h1 class="grow">${esc(adm.settings.courseName)} · 교수 관리</h1><button class="gray" id="aout">로그아웃</button></div>
+    <div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+    <div id="pane"></div>`;
+  app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; renderAdmin(); });
+  $('#aout').onclick = () => { sessionStorage.removeItem('cp_key'); adm = null; renderAdminLogin(); };
+  ({ live: paneLive, journal: paneJournal, items: paneItems, final: paneFinal, students: paneStudents, settings: paneSettings })[tab]($('#pane'));
+}
+
+/* ── 수업 진행: 출석 → 랜덤 조편성 → 발표자/우수조 ── */
+function paneLive(p) {
+  if (!adm.students.length) { p.innerHTML = '<div class="card">먼저 <b>👥 명단</b> 탭에서 학생 명단을 등록하세요.</div>'; return; }
+  const S = adm.settings, st = adm.students;
+  const sel = Array.from({ length: S.sessions }, (_, i) => `<option value="${i + 1}" ${cur.n === i + 1 ? 'selected' : ''}>${i + 1}회차${adm.sessions.some(s => sNum(s.session) === i + 1) ? ' ✓' : ''}</option>`).join('');
+  const cnt = { 출: 0, 지: 0, 결: 0 }; st.forEach(s => { const v = cur.att[s.id]; if (cnt[v] !== undefined) cnt[v]++; });
+  p.innerHTML = `
+    <div class="card"><div class="row">
+      <select id="csel" style="width:auto">${sel}</select>
+      <input id="cdate" type="date" value="${esc(cur.date)}" style="width:auto">
+      <input id="ctopic" class="grow" placeholder="오늘 수업 주제" value="${esc(cur.topic)}"></div></div>
+    <div class="card"><div class="row"><h2 class="grow">① 출석 <span class="sub">출 ${cnt.출} · 지 ${cnt.지} · 결 ${cnt.결}</span></h2>
+      <button class="ghost" id="allp">전원 출석</button></div>
+      <div class="sub" style="margin-bottom:8px">이름을 누를 때마다 출 → 지 → 결 → 미체크 순으로 바뀝니다.<br>기준: 시작 후 ${S.lateAfter}분 이내 = 출석(감점 없음), ${S.lateAfter}분 초과 ~ ${S.absentAfter}분 미만 = 지각, ${S.absentAfter}분 이후 = 결석</div>
+      <div class="chips">${st.map(s => { const v = cur.att[s.id]; const c = v === '출' ? 'p' : v === '지' ? 'l' : v === '결' ? 'a' : ''; return `<div class="chip btn ${c}" data-a="${esc(s.id)}">${esc(s.name)}<br><small>${v || '·'}</small></div>`; }).join('')}</div></div>
+    <div class="card"><div class="row"><h2 class="grow">② 랜덤 조편성</h2>
+      <label class="row sub">조 수 <input id="ck" type="number" min="1" value="${cur.k}"></label>
+      <label class="row sub"><input id="cavoid" type="checkbox" style="width:auto" ${cur.avoid ? 'checked' : ''}> 지난 조원 겹침 최소화</label>
+      <button id="cdraw">🎲 랜덤 돌리기</button></div>
+      <div id="gbox" style="margin-top:10px"></div></div>
+    <div class="savebar"><button id="csave">💾 이 회차 저장</button></div>`;
+  $('#csel').onchange = e => { initCur(sNum(e.target.value)); renderAdmin(); };
+  $('#cdate').onchange = e => cur.date = e.target.value;
+  $('#ctopic').oninput = e => cur.topic = e.target.value;
+  $('#ck').onchange = e => cur.k = Math.max(1, sNum(e.target.value) || 1);
+  $('#cavoid').onchange = e => cur.avoid = e.target.checked;
+  $('#allp').onclick = () => { st.forEach(s => cur.att[s.id] = '출'); renderAdmin(); };
+  p.querySelectorAll('[data-a]').forEach(c => c.onclick = () => {
+    const order = ['출', '지', '결', undefined], i = order.indexOf(cur.att[c.dataset.a]);
+    const nx = order[(i + 1) % 4]; if (nx) cur.att[c.dataset.a] = nx; else delete cur.att[c.dataset.a];
+    renderAdmin();
+  });
+  $('#cdraw').onclick = drawGroups;
+  $('#csave').onclick = saveLive;
+  renderGroups();
+}
+
+function pastPairs() {
+  const cnt = {}, by = {};
+  adm.groups.forEach(g => { if (sNum(g.session) === cur.n) return; ((by[g.session + '|' + g.group] ||= []).push(g.id)); });
+  Object.values(by).forEach(m => { for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) { const k = [m[i], m[j]].sort().join('|'); cnt[k] = (cnt[k] || 0) + 1; } });
+  return cnt;
+}
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function assign(ids, k, pairs) {
+  let best = null, bestCost = Infinity;
+  const tries = pairs ? 400 : 1;
+  for (let t = 0; t < tries; t++) {
+    const sh = shuffle(ids), g = {}; sh.forEach((id, i) => g[id] = String((i % k) + 1));
+    let cost = 0;
+    if (pairs) {
+      const by = {}; sh.forEach(id => (by[g[id]] ||= []).push(id));
+      Object.values(by).forEach(m => { for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) cost += pairs[[m[i], m[j]].sort().join('|')] || 0; });
+    }
+    if (cost < bestCost) { bestCost = cost; best = g; if (cost === 0) break; }
+  }
+  return best;
+}
+function drawGroups() {
+  const present = adm.students.map(s => s.id); // 출결과 무관하게 전원 편성 (지각생 포함)
+  if (!present.length) return toast('학생 명단이 비어 있습니다.', true);
+  const k = Math.min(Math.max(1, cur.k), present.length);
+  const pairs = cur.avoid ? pastPairs() : null;
+  let ticks = 0;
+  const btn = $('#cdraw'); btn.disabled = true;
+  const iv = setInterval(() => {
+    ticks++;
+    cur.groupOf = assign(present, k, null); renderGroups(true);
+    if (ticks >= 12) {
+      clearInterval(iv);
+      cur.groupOf = assign(present, k, pairs); cur.presenter = {}; cur.best = new Set();
+      btn.disabled = false; renderGroups();
+    }
+  }, 80);
+}
+function renderGroups(spin) {
+  const box = $('#gbox'); if (!box) return;
+  const by = {}; adm.students.forEach(s => { const g = cur.groupOf[s.id]; if (g) (by[g] ||= []).push(s); });
+  const keys = Object.keys(by).sort((a, b) => a - b);
+  if (!keys.length) { box.innerHTML = '<div class="sub">출석 체크 후 “랜덤 돌리기”를 누르세요.</div>'; return; }
+  box.innerHTML = `${spin ? '' : '<div class="sub" style="margin-bottom:8px">③ 발표자는 이름을, 우수조는 🏆 버튼을 눌러 선택하세요. (저장 시 아이템 자동 지급)</div>'}
+    <div class="gcards">${keys.map(g => `<div class="gcard ${cur.best.has(g) ? 'best' : ''}">
+      <div class="row"><b class="grow">${g}조 <span class="sub">${by[g].length}명</span></b>${spin ? '' : `<button class="${cur.best.has(g) ? '' : 'gray'}" data-b="${g}" style="padding:4px 9px">🏆</button>`}</div>
+      <div>${by[g].map(s => `<span class="mem ${cur.presenter[g] === s.id ? 'pres' : ''}" data-p="${g}|${esc(s.id)}">${esc(s.name)}${cur.presenter[g] === s.id ? ' 🎤' : ''}</span>`).join('')}</div></div>`).join('')}</div>`;
+  if (spin) return;
+  box.querySelectorAll('[data-p]').forEach(e => e.onclick = () => { const [g, id] = e.dataset.p.split('|'); if (cur.presenter[g] === id) delete cur.presenter[g]; else cur.presenter[g] = id; renderGroups(); });
+  box.querySelectorAll('[data-b]').forEach(e => e.onclick = () => { const g = e.dataset.b; cur.best.has(g) ? cur.best.delete(g) : cur.best.add(g); renderGroups(); });
+}
+function saveLive() {
+  run(async () => {
+    const attendance = adm.students.filter(s => cur.att[s.id]).map(s => ({ id: s.id, status: cur.att[s.id] }));
+    const groups = adm.students.filter(s => cur.groupOf[s.id]).map(s => ({ id: s.id, group: cur.groupOf[s.id] }));
+    const activities = [];
+    Object.entries(cur.presenter).forEach(([g, id]) => { if (id && cur.groupOf[id] === g) activities.push({ id, type: '발표자' }); });
+    cur.best.forEach(g => adm.students.forEach(s => { if (cur.groupOf[s.id] === g) activities.push({ id: s.id, type: '우수조' }); }));
+    adm = await adminApi('saveSession', { session: cur.n, date: cur.date, topic: cur.topic, attendance, groups, activities });
+    const keep = { n: cur.n, k: cur.k, avoid: cur.avoid }; initCur(keep.n); cur.k = keep.k; cur.avoid = keep.avoid;
+    renderAdmin();
+  }, '저장되었습니다');
+}
+
+/* ── 일지 채점 ── */
+let jSess = 0, jOnlyOpen = false;
+function paneJournal(p) {
+  const S = adm.settings;
+  if (!jSess) jSess = adm.sessions.length ? Math.max(...adm.sessions.map(s => sNum(s.session))) : 1;
+  const opts = Array.from({ length: S.sessions }, (_, i) => `<option value="${i + 1}" ${jSess === i + 1 ? 'selected' : ''}>${i + 1}회차</option>`).join('');
+  const jm = {}; adm.journals.filter(j => sNum(j.session) === jSess).forEach(j => jm[j.id] = j);
+  let list = adm.students.map(s => ({ s, j: jm[s.id] }));
+  if (jOnlyOpen) list = list.filter(x => x.j && x.j.text && x.j.score === '');
+  const sub = adm.students.filter(s => jm[s.id] && jm[s.id].text).length, graded = adm.students.filter(s => jm[s.id] && jm[s.id].score !== '').length;
+  p.innerHTML = `<div class="card"><div class="row"><select id="jsel" style="width:auto">${opts}</select>
+    <span class="sub grow">제출 ${sub}/${adm.students.length} · 채점 ${graded}</span>
+    <label class="row sub"><input type="checkbox" id="jopen" style="width:auto" ${jOnlyOpen ? 'checked' : ''}> 채점 대기만</label></div></div>
+    ${list.map(({ s, j }) => `<div class="card" data-r="${esc(s.id)}"><div class="row"><b class="grow">${esc(s.name)} <span class="sub">${esc(s.id)}</span></b>
+      ${j && j.text ? `<span class="sub">${esc(j.submitted)}</span>` : '<span class="tag warn">미제출</span>'}</div>
+      ${j && j.text ? `<div class="pre" style="margin:8px 0">${esc(j.text)}</div>` : ''}
+      <div class="row"><input type="number" class="sc" min="0" max="${S.journalMax}" step="0.5" placeholder="점수" value="${esc(j ? j.score : '')}"> <span class="sub">/ ${S.journalMax}</span>
+      <input class="fbk grow" placeholder="피드백 (선택)" value="${esc(j ? j.feedback : '')}"><button class="ghost sv">저장</button></div></div>`).join('') || '<div class="card sub">표시할 항목이 없습니다.</div>'}`;
+  $('#jsel').onchange = e => { jSess = sNum(e.target.value); renderAdmin(); };
+  $('#jopen').onchange = e => { jOnlyOpen = e.target.checked; renderAdmin(); };
+  p.querySelectorAll('[data-r]').forEach(r => $('.sv', r).onclick = () => run(async () => {
+    adm = await adminApi('gradeJournal', { session: jSess, id: r.dataset.r, score: $('.sc', r).value, feedback: $('.fbk', r).value });
+    const y = window.scrollY; renderAdmin(); window.scrollTo(0, y);
+  }, '저장됨'));
+}
+
+/* ── 아이템 ── */
+function paneItems(p) {
+  const S = adm.settings, nm = {}; adm.students.forEach(s => nm[s.id] = s.name);
+  const rows = adm.activities.slice().reverse().slice(0, 60);
+  p.innerHTML = `<div class="card"><h2>아이템 직접 지급</h2><div class="row">
+    <select id="ist" class="grow">${adm.students.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select>
+    <input id="icnt" type="number" value="1" step="1"> <span class="sub">개</span>
+    <input id="imemo" class="grow" placeholder="사유 (예: 토론 우수)"><button id="iadd">지급</button></div>
+    <div class="sub" style="margin-top:6px">음수를 입력하면 차감됩니다. 발표자·우수조 아이템은 “수업 진행”에서 저장할 때 자동 지급됩니다.</div></div>
+    <div class="card"><h2>최근 지급 내역</h2><div class="scroll"><table><tr><th>회차</th><th>학생</th><th>유형</th><th>개수</th><th>메모</th><th></th></tr>
+    ${rows.map(a => `<tr><td>${esc(a.session) || '-'}</td><td>${esc(nm[a.id] || a.id)}</td><td>${esc(a.type)}</td><td>${esc(S.itemName)} ${esc(a.items)}</td><td>${esc(a.memo)}</td><td><button class="danger" data-d="${esc(a.uid)}" style="padding:3px 8px">삭제</button></td></tr>`).join('')}</table></div></div>`;
+  $('#iadd').onclick = () => run(async () => {
+    adm = await adminApi('addItems', { id: $('#ist').value, items: $('#icnt').value, memo: $('#imemo').value, session: cur ? cur.n : '' });
+    renderAdmin();
+  }, '지급되었습니다');
+  p.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { if (!confirm('이 내역을 삭제할까요?')) return; run(async () => { adm = await adminApi('deleteActivity', { uid: b.dataset.d }); renderAdmin(); }, '삭제됨'); });
+}
+
+/* ── 최종점수 ── */
+function paneFinal(p) {
+  const S = adm.settings, f = adm.finals.slice();
+  p.innerHTML = `<div class="card"><div class="row"><h2 class="grow">최종점수 집계</h2>
+    <button class="ghost" id="fcsv">CSV 내려받기</button><button id="fsheet">구글시트에 기록</button></div>
+    <div class="sub" style="margin:4px 0 8px">출석 ${S.wAtt} + 일지(중간 ${S.wMid} / 기말 ${S.wFin}) + 조별활동 ${S.wGroup}(아이템 × ${S.itemPoints}점, 최대 ${S.wGroup}). 일지는 ${S.midSplit}회차까지 중간, 이후 기말. 미제출 일지는 0점 처리됩니다.</div>
+    <div class="scroll"><table><tr><th>학번</th><th>이름</th><th>출석</th><th>중간일지</th><th>기말일지</th><th>조별</th><th>합계</th><th>아이템</th><th>출/지/결</th></tr>
+    ${f.map(x => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${x.attScore}</td><td>${x.midScore}</td><td>${x.finScore}</td><td>${x.groupScore}</td><td><b>${x.total}</b></td><td>${x.items}</td><td>${x.present}/${x.late}/${x.absent}</td></tr>`).join('')}</table></div></div>`;
+  $('#fcsv').onclick = () => {
+    const head = ['학번', '이름', '출석', '일지중간', '일지기말', '조별활동', '합계', '아이템', '출', '지', '결'];
+    const lines = [head].concat(f.map(x => [x.id, x.name, x.attScore, x.midScore, x.finScore, x.groupScore, x.total, x.items, x.present, x.late, x.absent]));
+    const csv = '﻿' + lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = '최종점수.csv'; a.click();
+  };
+  $('#fsheet').onclick = () => run(() => adminApi('writeFinal'), "구글시트의 '최종점수' 탭에 기록했습니다");
+}
+
+/* ── 명단 ── */
+function paneStudents(p) {
+  p.innerHTML = `<div class="card"><h2>학생 명단 (${adm.students.length}명)</h2>
+    <div class="sub" style="margin-bottom:8px">한 줄에 한 명씩 “학번, 이름” 형식 (엑셀에서 두 열을 복사해 붙여넣어도 됩니다). 저장하면 명단 전체가 교체됩니다.</div>
+    <textarea id="stl" style="min-height:260px">${esc(adm.students.map(s => s.id + '\t' + s.name).join('\n'))}</textarea>
+    <div style="margin-top:8px"><button id="ssave">명단 저장</button></div></div>`;
+  $('#ssave').onclick = () => run(async () => {
+    const students = $('#stl').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.split(/[\t,]+|\s{2,}|\s(?=\S+$)/); return { id: (m[0] || '').trim(), name: (m.slice(1).join(' ') || '').trim() }; });
+    adm = await adminApi('saveStudents', { students }); renderAdmin();
+  }, '명단이 저장되었습니다');
+}
+
+/* ── 설정 ── */
+function paneSettings(p) {
+  const S = adm.settings;
+  const f = [['courseName', '과목명', 'text'], ['sessions', '총 수업 횟수', 'number'], ['midSplit', '중간 일지 마지막 회차', 'number'],
+    ['wAtt', '출석 배점', 'number'], ['wMid', '일지(중간) 배점', 'number'], ['wFin', '일지(기말) 배점', 'number'], ['wGroup', '조별활동 배점', 'number'],
+    ['lateWeight', '지각 인정 비율(0~1)', 'number'], ['lateAfter', '지각 기준(시작 후 N분 초과)', 'number'], ['absentAfter', '결석 기준(시작 후 N분 이후)', 'number'], ['journalMax', '일지 1회 만점', 'number'], ['itemName', '아이템 아이콘', 'text'],
+    ['itemPoints', '아이템 1개당 점수', 'number'], ['itemsPresenter', '발표자 지급 개수', 'number'], ['itemsBest', '우수조 지급 개수(조원 각각)', 'number']];
+  p.innerHTML = `<div class="card"><h2>설정</h2><div class="grid4">${f.map(([k, l, t]) => `<label class="sub">${l}<input data-k="${k}" type="${t}" step="any" value="${esc(S[k])}"></label>`).join('')}</div>
+    <div style="margin-top:10px"><button id="setsave">설정 저장</button></div></div>`;
+  $('#setsave').onclick = () => run(async () => {
+    const settings = {}; p.querySelectorAll('[data-k]').forEach(i => settings[i.dataset.k] = i.value);
+    adm = await adminApi('saveSettings', { settings }); initCur(cur ? cur.n : undefined); renderAdmin();
+  }, '설정이 저장되었습니다');
+}
+
+/* ════════════════ 시작 ════════════════ */
+async function start() {
+  if (location.hash === '#admin') {
+    const k = sessionStorage.getItem('cp_key');
+    if (k) { adminKey = k; try { adm = await api('adminLoad', { key: k }); initCur(); return renderAdmin(); } catch (e) { sessionStorage.removeItem('cp_key'); } }
+    return renderAdminLogin();
+  }
+  const s = JSON.parse(localStorage.getItem('cp_student') || 'null');
+  if (s && s.id && s.name && API_URL.startsWith('http')) {
+    app.innerHTML = '<div class="sub" style="padding:30px">불러오는 중…</div>';
+    try { me = await api('login', s); return renderStudent(); } catch (e) {}
+  }
+  renderLogin();
+}
+window.addEventListener('hashchange', () => location.reload());
+start();
+</script>
+</body>
+</html>
